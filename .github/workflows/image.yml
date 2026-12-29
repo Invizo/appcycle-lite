@@ -64,3 +64,25 @@ jobs:
           tags=(-t "$image:main")
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then tags=(-t "$image:${GITHUB_REF_NAME#v}" -t "$image:latest"); fi
           docker buildx imagetools create "${tags[@]}" "$image:$GITHUB_SHA-amd64" "$image:$GITHUB_SHA-arm64"
+
+  # What people download: the install script, and a package with the files that start the image.
+  release:
+    if: github.ref_type == 'tag'
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: tools/package.sh dist
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          awk -v title="## $version" '$0 == title { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          test -s notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "AppCycle Lite $version" --notes-file notes.md

@@ -18,8 +18,8 @@ services:
       retries: 12
 
   app:
-    build: .
-    image: appcycle-lite:local
+    # tools/lite.sh adds compose.source.yaml where the source code is, which builds the image instead.
+    image: ghcr.io/invizo/appcycle-lite:${LITE_VERSION:-latest}
     restart: unless-stopped
     env_file: .env
     environment:

@@ -1,13 +1,22 @@
 #!/usr/bin/env bash
 # AppCycle Lite with Docker. Needs Docker with Compose v2 and openssl.
 #
-#   tools/lite.sh up               make .env if there is none, build, start, and print the address
+#   tools/lite.sh up               make .env if there is none, start, and print the address
+#   tools/lite.sh update           get the newest version and start it (downloaded copies)
 #   tools/lite.sh down             stop it; the data stays
 #   tools/lite.sh logs             follow what it writes
 #   tools/lite.sh backup           write the database to backups/
 #   tools/lite.sh reset-password   print a new password for the owner
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+# The download has no Dockerfile and runs the published image. With the source code, the image is built from it.
+compose=(docker compose)
+start=(up -d --wait)
+if [[ -f Dockerfile ]]; then
+  compose+=(-f compose.yaml -f compose.source.yaml)
+  start+=(--build)
+fi
 
 value() { sed -n "s/^$1=//p" .env | tail -n 1; }
 
@@ -27,30 +36,41 @@ make_settings() {
   echo "Made .env with new random keys. Keep a copy of it in a safe place."
 }
 
+run() {
+  make_settings
+  "${compose[@]}" "${start[@]}" || {
+    "${compose[@]}" logs --tail 30 app
+    exit 1
+  }
+  echo
+  echo "AppCycle Lite runs at $(value APP_URL)"
+  echo "Setup code, needed once: $(value SETUP_CODE)"
+}
+
 case "${1:-}" in
-  up)
-    make_settings
-    docker compose up -d --build --wait || {
-      docker compose logs --tail 30 app
+  up) run ;;
+  update)
+    if [[ -f Dockerfile ]]; then
+      echo "This is a copy of the source code. Update it with: git pull && tools/lite.sh up" >&2
       exit 1
-    }
-    echo
-    echo "AppCycle Lite runs at $(value APP_URL)"
-    echo "Setup code, needed once: $(value SETUP_CODE)"
+    fi
+    make_settings
+    "${compose[@]}" pull --quiet app
+    run
     ;;
-  down) docker compose down ;;
-  logs) docker compose logs -f app ;;
+  down) "${compose[@]}" down ;;
+  logs) "${compose[@]}" logs -f app ;;
   backup)
     mkdir -p backups
     file="backups/appcycle-lite-$(date +%Y-%m-%d-%H%M%S).dump"
     (umask 077; : > "$file.part")
-    docker compose exec -T db pg_dump -U appcycle -Fc appcycle > "$file.part"
+    "${compose[@]}" exec -T db pg_dump -U appcycle -Fc appcycle > "$file.part"
     mv "$file.part" "$file"
     echo "Wrote $file. It holds personal data of your stores."
     ;;
-  reset-password) docker compose exec -T app node tools/reset-password.mjs ;;
+  reset-password) "${compose[@]}" exec -T app node tools/reset-password.mjs ;;
   *)
-    sed -n '4,8s/^# *//p' "$0"
+    sed -n '4,9s/^# *//p' "$0"
     exit 1
     ;;
 esac

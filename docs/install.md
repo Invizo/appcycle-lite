@@ -18,12 +18,12 @@ To send emails, fill in `SMTP_URL` and `MAIL_FROM` there and deploy again.
 ## With Docker
 
 ```bash
-git clone https://github.com/Invizo/appcycle-lite.git
+curl -fsSL https://github.com/Invizo/appcycle-lite/releases/latest/download/install.sh | bash
 cd appcycle-lite
-tools/lite.sh up
 ```
 
-This makes `.env` with fresh random keys and starts AppCycle Lite on port 3020, which only the server itself can reach.
+This makes the folder `appcycle-lite` with `.env` and fresh random keys in it, and starts AppCycle Lite on port 3020, which
+only the server itself can reach. With `LITE_DIR` and `LITE_PORT` in front of `bash` you choose another folder or port.
 Then:
 
 1. Set `APP_URL` in `.env` to `https://apps.example.com`, and run `tools/lite.sh up` again.
@@ -58,9 +58,11 @@ made up. Caddy, Traefik and Coolify do this by themselves. Partner clicks are ma
 Make a backup first, then:
 
 ```bash
-git pull
-tools/lite.sh up
+tools/lite.sh update
 ```
+
+To get new versions of `compose.yaml` and `tools/lite.sh` too, run the install command again where you ran it first. If you
+work with the source code, run `git pull` and `tools/lite.sh up`.
 
 The database is updated on start. In Coolify, deploy again.
 

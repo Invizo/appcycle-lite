@@ -14,7 +14,11 @@
 </p>
 
 <p align="center">
-  <a href="#try-it">Try it</a> ·
+  <a href="https://github.com/Invizo/appcycle-lite/releases/latest/download/appcycle-lite.zip"><img src="docs/pictures/download.svg" width="220" height="52" alt="Free download"></a>
+</p>
+
+<p align="center">
+  <a href="#download">Install with one command</a> ·
   <a href="docs/install.md">Install on a server</a> ·
   <a href="docs/tracking.md">Connect your app</a> ·
   <a href="docs/api-and-mcp.md">API and MCP</a> ·
@@ -22,6 +26,29 @@
 </p>
 
 ![The start page with an example app: what needs a decision today, and the last 30 days](docs/pictures/today.png)
+
+## Download
+
+It is free, and there is no account to make. On a Mac or a Linux server with [Docker](https://docs.docker.com/get-docker/),
+paste this:
+
+```bash
+curl -fsSL https://github.com/Invizo/appcycle-lite/releases/latest/download/install.sh | bash
+```
+
+It makes the folder `appcycle-lite`, creates your keys, starts everything and prints an address and a setup code. Open the
+address, enter the code, and the start page shows how to send the first store. You can [read the script](install.sh) before
+you run it. It needs Docker Compose v2, `curl` and `openssl`, and no root rights.
+
+Or without the script: **[download the zip](https://github.com/Invizo/appcycle-lite/releases/latest/download/appcycle-lite.zip)**, unpack it, and run
+`tools/lite.sh up` in the folder.
+
+| Then                    |                                                          |
+| ----------------------- | -------------------------------------------------------- |
+| Use it on a domain      | [docs/install.md](docs/install.md), with or without [Coolify](https://coolify.io) |
+| Update                  | The same command again, or `tools/lite.sh update`        |
+| Stop it, keep the data  | `tools/lite.sh down`                                     |
+| Make a backup           | `tools/lite.sh backup`                                   |
 
 ## What it does
 
@@ -53,22 +80,6 @@ partner portal, no support inbox, and no data about other apps.
 portal for partners, an inbox with AI answers, email delivery, and keyword and competitor data. Your app talks to both with
 the same requests, and the cloud imports the CSV file that Lite writes, so you can start here and move later, or stay.
 
-## Try it
-
-You need Docker with Compose v2, and `openssl`.
-
-```bash
-git clone https://github.com/Invizo/appcycle-lite.git
-cd appcycle-lite
-tools/lite.sh up
-```
-
-The first build takes a few minutes. Then open http://localhost:3020 and enter the setup code that was printed. The start
-page shows how to send the first store.
-
-`tools/lite.sh down` stops it, and the data stays. For a server, with or without [Coolify](https://coolify.io), read
-[docs/install.md](docs/install.md).
-
 ## Connect your app
 
 One request after each sign-in of a store is enough to start:
@@ -95,6 +106,8 @@ curl http://localhost:3020/api/v1/merchants/install \
 It is one Next.js process and one PostgreSQL database. Emails are sent by a timer inside that process.
 
 ## Contributing and security
+
+To build it yourself, clone this repository and run `tools/lite.sh up`. It builds the image from the source.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says how to run the checks. Please report security problems privately, as
 [SECURITY.md](SECURITY.md) describes.

@@ -1,0 +1,5 @@
+# Used by tools/lite.sh next to compose.yaml when the source code is here: builds the image instead of downloading it.
+services:
+  app:
+    build: .
+    image: appcycle-lite:local

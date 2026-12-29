@@ -65,3 +65,24 @@ jobs:
           curl -fsSL http://localhost:3020/ | grep -q "Set up your copy"
       - name: A backup can be written
         run: tools/lite.sh backup
+      - run: tools/lite.sh down
+
+  # The install command from the README, with the package made from this commit.
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: tools/package.sh dist
+      - name: Install, then run it again as an update
+        run: |
+          export LITE_DOWNLOAD="file://$PWD/dist/appcycle-lite.tar.gz"
+          mkdir ../try && cd ../try
+          bash < "$GITHUB_WORKSPACE/dist/install.sh"
+          curl -fsSL http://localhost:3020/ | grep -q "Set up your copy"
+          cp appcycle-lite/.env before
+          bash < "$GITHUB_WORKSPACE/dist/install.sh"
+          cmp before appcycle-lite/.env
+          curl -fsS http://localhost:3020/api/health

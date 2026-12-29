@@ -1,5 +1,12 @@
 # Release notes
 
+## 0.1.1
+
+- **One command to install**: it downloads a small package, makes the keys and starts the finished image, so nothing is
+  built on your machine. Run it again to update.
+- **A zip to download** with every release, for people who would rather unpack it themselves.
+- `tools/lite.sh update` for downloaded copies.
+
 ## 0.1.0
 
 The first public version.
