@@ -12,7 +12,9 @@ if (missing.length) {
   process.exit(1);
 }
 
-const migrate = () => spawnSync(process.execPath, ["node_modules/prisma/build/index.js", "migrate", "deploy"], { stdio: "inherit" }).status === 0;
+// Without CHECKPOINT_DISABLE, Prisma's command reports its version and the system to its maker each time.
+const quiet = { ...process.env, CHECKPOINT_DISABLE: "1" };
+const migrate = () => spawnSync(process.execPath, ["node_modules/prisma/build/index.js", "migrate", "deploy"], { stdio: "inherit", env: quiet }).status === 0;
 let ready = migrate();
 // The database may still be starting.
 for (let attempt = 1; !ready && attempt < 5; attempt++) {

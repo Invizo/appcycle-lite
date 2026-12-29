@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.1.2
+
+- **No usage reports from Prisma**: the database tool inside told its maker its version and your system at every start.
+  That is off now. Lite itself never sent anything.
+- The install command fetches the newest image even if an older one is still on your machine.
+
 ## 0.1.1
 
 - **One command to install**: it downloads a small package, makes the keys and starts the finished image, so nothing is

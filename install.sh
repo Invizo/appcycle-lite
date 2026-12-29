@@ -20,8 +20,6 @@ main() {
   if [[ -e "$dir" && ! -f "$dir/tools/lite.sh" ]]; then stop "The folder $dir exists and is not AppCycle Lite. Set LITE_DIR to another name."; fi
   if [[ -d "$dir/.git" ]]; then stop "The folder $dir is a copy of the source code. Update it with: git pull && tools/lite.sh up"; fi
 
-  local update=
-  if [[ -d "$dir" ]]; then update=1; fi
   temporary=$(mktemp -d)
   trap 'rm -rf "$temporary"' EXIT
   echo "Downloading AppCycle Lite ..."
@@ -30,7 +28,8 @@ main() {
   cp -R "$temporary/appcycle-lite/." "$dir/"
 
   # The script itself came in through standard input, so what follows must not read from it.
-  if [[ -n $update ]]; then "$dir/tools/lite.sh" update < /dev/null; else "$dir/tools/lite.sh" up < /dev/null; fi
+  # `update` also fits a first start: it fetches the newest image even where an older one is still on this machine.
+  "$dir/tools/lite.sh" update < /dev/null
   echo "It is in the folder $dir. There, tools/lite.sh down stops it and tools/lite.sh backup makes a backup."
 }
 
