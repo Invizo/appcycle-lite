@@ -1,0 +1,272 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// The one app this copy is for. There is only ever the row with id 1.
+model App {
+  id            Int      @id @default(1)
+  name          String
+  /// The part after apps.shopify.com/.
+  listingHandle String
+  /// What tracking requests send as appSlug. The same as the handle unless the owner changed it.
+  slug          String
+  /// The numeric id from the Partner Dashboard, if the owner entered it.
+  shopifyAppId  String?
+  /// Shown at the bottom of each email.
+  postalAddress String   @default("")
+  createdAt     DateTime @default(now())
+}
+
+model Owner {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  createdAt    DateTime  @default(now())
+  sessions     Session[]
+}
+
+model Session {
+  tokenHash String   @id
+  ownerId   String
+  owner     Owner    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+enum KeyKind {
+  TRACKING
+  READ
+}
+
+model ApiKey {
+  id         String    @id @default(cuid())
+  kind       KeyKind
+  label      String
+  /// The first characters, so the owner can tell keys apart.
+  prefix     String
+  hash       String    @unique
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+}
+
+model Store {
+  id               Int            @id @default(autoincrement())
+  shop             String         @unique
+  name             String
+  email            String?
+  plan             String?
+  country          String?
+  timezone         String?
+  /// What the app reported, for example active or trial.
+  status           String         @default("active")
+  installed        Boolean        @default(true)
+  firstInstalledAt DateTime
+  installedAt      DateTime
+  uninstalledAt    DateTime?
+  uninstallReason  String?
+  trialEndsAt      DateTime?
+  updatedAt        DateTime       @updatedAt
+  events           StoreEvent[]
+  revenue          RevenueEvent[]
+  emails           EmailJob[]
+  referral         Referral?
+
+  @@index([installed, installedAt])
+  @@index([trialEndsAt])
+}
+
+/// One line of a store's timeline.
+model StoreEvent {
+  /// Counts up, so events of the same moment keep their order.
+  id         Int      @id @default(autoincrement())
+  storeId    Int
+  store      Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  /// See src/lib/timeline.ts for the kinds and what their data holds.
+  kind       String
+  data       Json     @default("{}")
+  occurredAt DateTime @default(now())
+
+  @@index([storeId, occurredAt])
+}
+
+model Partner {
+  id               String     @id @default(cuid())
+  name             String
+  email            String     @unique
+  code             String     @unique
+  /// Hundredths of a percent: 2000 is 20%.
+  rateBps          Int
+  /// Days until a new commission may be paid, so refunds can arrive first.
+  holdDays         Int        @default(30)
+  /// Commission stops this many months after the referral. Null means it never stops.
+  commissionMonths Int?
+  archivedAt       DateTime?
+  createdAt        DateTime   @default(now())
+  clicks           Click[]
+  referrals        Referral[]
+  ledger           LedgerLine[]
+  payouts          Payout[]
+}
+
+model Click {
+  id        String    @id @default(cuid())
+  partnerId String
+  partner   Partner   @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  /// Keyed hash of the visitor's address. The address itself is never stored.
+  ipHash    String?
+  createdAt DateTime  @default(now())
+  referral  Referral?
+
+  @@index([ipHash, createdAt])
+  @@index([partnerId, createdAt])
+}
+
+enum ReferralStatus {
+  CREDITED
+  HELD
+  REJECTED
+}
+
+/// Ties a store to the partner who sent it. A store has at most one, for life.
+model Referral {
+  id               String         @id @default(cuid())
+  partnerId        String
+  partner          Partner        @relation(fields: [partnerId], references: [id])
+  /// Null after the store was deleted; the ledger lines stay.
+  storeId          Int?           @unique
+  store            Store?         @relation(fields: [storeId], references: [id], onDelete: SetNull)
+  clickId          String?        @unique
+  click            Click?         @relation(fields: [clickId], references: [id], onDelete: SetNull)
+  /// click_id, address or code.
+  source           String
+  status           ReferralStatus
+  reason           String?
+  /// The partner's terms at the time of the referral.
+  rateBps          Int
+  holdDays         Int
+  commissionMonths Int?
+  /// Revenue from this moment on earns commission.
+  effectiveAt      DateTime
+  createdAt        DateTime       @default(now())
+  ledger           LedgerLine[]
+
+  @@index([partnerId, status])
+}
+
+model RevenueEvent {
+  id          String      @id @default(cuid())
+  /// The id the app sent. Each one counts once.
+  externalId  String      @unique
+  storeId     Int?
+  store       Store?      @relation(fields: [storeId], references: [id], onDelete: SetNull)
+  /// Negative for a refund.
+  amountCents Int
+  currency    String
+  type        String
+  /// For a refund: the externalId of the charge.
+  refundOf    String?
+  occurredAt  DateTime
+  createdAt   DateTime    @default(now())
+  ledgerLine  LedgerLine?
+
+  @@index([storeId, occurredAt])
+  @@index([refundOf])
+}
+
+/// Commission. Lines are only ever added; a refund adds a negative one.
+model LedgerLine {
+  id             String       @id @default(cuid())
+  partnerId      String
+  partner        Partner      @relation(fields: [partnerId], references: [id])
+  referralId     String
+  referral       Referral     @relation(fields: [referralId], references: [id])
+  revenueEventId String       @unique
+  revenueEvent   RevenueEvent @relation(fields: [revenueEventId], references: [id])
+  amountCents    Int
+  currency       String
+  payableAt      DateTime
+  payoutId       String?
+  payout         Payout?      @relation(fields: [payoutId], references: [id])
+  createdAt      DateTime     @default(now())
+
+  @@index([partnerId, payoutId, payableAt])
+}
+
+/// A record of money the owner sent outside this app.
+model Payout {
+  id          String       @id @default(cuid())
+  partnerId   String
+  partner     Partner      @relation(fields: [partnerId], references: [id])
+  amountCents Int
+  currency    String
+  reference   String?
+  paidAt      DateTime     @default(now())
+  lines       LedgerLine[]
+}
+
+enum EmailKey {
+  WELCOME
+  TRIAL_ENDING
+  WIN_BACK
+}
+
+model EmailTemplate {
+  key         EmailKey @id
+  enabled     Boolean  @default(false)
+  /// Hours after the install or uninstall, or before the end of the trial.
+  offsetHours Int
+  subject     String
+  body        String
+  updatedAt   DateTime @updatedAt
+}
+
+enum EmailStatus {
+  QUEUED
+  SENDING
+  SENT
+  SKIPPED
+  FAILED
+  UNCERTAIN
+}
+
+model EmailJob {
+  id        String      @id @default(cuid())
+  key       EmailKey
+  storeId   Int
+  store     Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  /// The moment the email is about. Together with key and store it makes sure one event sends one email.
+  eventAt   DateTime
+  sendAt    DateTime
+  status    EmailStatus @default(QUEUED)
+  attempts  Int         @default(0)
+  /// Why it was skipped or failed.
+  note      String?
+  claimedAt DateTime?
+  sentAt    DateTime?
+  createdAt DateTime    @default(now())
+
+  @@unique([key, storeId, eventAt])
+  @@index([status, sendAt])
+}
+
+/// Addresses that said no. Only a keyed hash is kept, so it can outlive the store.
+model Suppression {
+  emailHash String   @id
+  createdAt DateTime @default(now())
+}
+
+model AuditRun {
+  id        String   @id @default(cuid())
+  handle    String
+  score     Int
+  result    Json
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

@@ -1,0 +1,44 @@
+# AppCycle Lite on Coolify with the published image. Guide: docs/install.md
+#
+# In Coolify: new resource, this repository, build pack Docker Compose, this file. Give the service `app` a domain with
+# port 3000, like https://apps.example.com:3000, then deploy. Coolify makes every SERVICE_ value and keeps it.
+# The setup code is the value of SERVICE_PASSWORD_SETUP under Environment Variables.
+services:
+  db:
+    image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: appcycle
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_64_POSTGRES}
+      POSTGRES_DB: appcycle
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U appcycle -d appcycle"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    image: ghcr.io/invizo/appcycle-lite:${LITE_VERSION:-latest}
+    # `latest` moves with every release; without this the server keeps the copy it has.
+    pull_policy: always
+    restart: unless-stopped
+    environment:
+      SERVICE_URL_APP_3000: ${SERVICE_URL_APP_3000:-}
+      APP_URL: ${SERVICE_URL_APP}
+      APP_SECRET: ${SERVICE_HEX_64_SECRET}
+      SETUP_CODE: ${SERVICE_PASSWORD_SETUP}
+      DATABASE_URL: postgresql://appcycle:${SERVICE_PASSWORD_64_POSTGRES}@db:5432/appcycle
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_REPLY_TO: ${MAIL_REPLY_TO:-}
+      SOURCE_CODE_URL: ${SOURCE_CODE_URL:-}
+    expose: ["3000"]
+    depends_on:
+      db: { condition: service_healthy }
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+volumes:
+  db-data:

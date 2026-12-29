@@ -1,0 +1,15 @@
+packages:
+  - "."
+onlyBuiltDependencies:
+  - "@prisma/client"
+  - "@prisma/engines"
+  - esbuild
+  - prisma
+  - sharp
+  - unrs-resolver
+# Newer versions of parts that cheerio and Prisma still ask for in a version with a known weakness.
+overrides:
+  css-what@6: ^8.1.0
+  deepmerge-ts@7: ^8.0.0
+  effect@3: ^3.22.1
+  parse5@7: ^8.1.1

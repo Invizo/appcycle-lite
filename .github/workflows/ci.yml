@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 3s --health-retries 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # pnpm must exist before setup-node can find its cache.
+      - run: npm install -g pnpm@10.30.3 --no-fund --no-audit
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm check:text
+      - run: pnpm test
+      - run: pnpm test:db
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/test
+      - name: The database migrations match the schema
+        run: |
+          pnpm exec prisma migrate diff --exit-code --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma
+        env:
+          DATABASE_URL: postgresql://postgres:test@localhost:5432/test
+      - name: Known weaknesses in dependencies (critical ones fail)
+        run: pnpm audit --audit-level critical
+
+  # The documented start command, as a new user runs it.
+  start:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: tools/lite.sh up
+      - name: It answers and asks for setup
+        run: |
+          curl -fsS http://localhost:3020/api/health
+          curl -fsSL http://localhost:3020/ | grep -q "Set up your copy"
+      - name: A backup can be written
+        run: tools/lite.sh backup

@@ -1,0 +1,37 @@
+# AppCycle Lite on one computer or server. tools/lite.sh makes .env and starts this file.
+name: ${LITE_PROJECT:-appcycle-lite}
+
+services:
+  db:
+    image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: appcycle
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run tools/lite.sh up, which makes this password}
+      POSTGRES_DB: appcycle
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U appcycle -d appcycle"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  app:
+    build: .
+    image: appcycle-lite:local
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://appcycle:${POSTGRES_PASSWORD}@db:5432/appcycle
+      PORT: "3000"
+    ports:
+      # Only this machine can reach it. Put a proxy with https in front, or change the address on purpose.
+      - "127.0.0.1:${LITE_PORT:-3020}:3000"
+    depends_on:
+      db: { condition: service_healthy }
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+volumes:
+  db-data:

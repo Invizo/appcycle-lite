@@ -1,0 +1,11 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Placeholders"
+paths = ['''\.env\.example$''', '''pnpm-lock\.yaml$''']
+
+[[allowlists]]
+description = "The words that stand for a key in the guides"
+regexTarget = "match"
+regexes = ['''YOUR_(TRACKING|READ)_KEY''']
